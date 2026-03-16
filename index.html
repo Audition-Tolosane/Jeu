@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Jeux</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        /* Navigation */
+        .nav {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            padding: 20px;
+            flex-wrap: wrap;
+        }
+        .nav button {
+            padding: 12px 28px;
+            border: 2px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.05);
+            color: #fff;
+            font-size: 16px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .nav button:hover, .nav button.active {
+            background: rgba(255,255,255,0.15);
+            border-color: #7c5cbf;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(124, 92, 191, 0.3);
+        }
+
+        /* Game containers */
+        .game { display: none; text-align: center; padding: 20px; }
+        .game.active { display: block; }
+        .game h2 { font-size: 28px; margin-bottom: 15px; }
+        .game p.info { color: #aaa; margin-bottom: 15px; }
+
+        .btn {
+            padding: 10px 24px;
+            border: none;
+            background: #7c5cbf;
+            color: #fff;
+            font-size: 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin: 5px;
+        }
+        .btn:hover { background: #6a4daa; }
+
+        /* ===================== MORPION ===================== */
+        .morpion-board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            gap: 6px;
+            justify-content: center;
+            margin: 20px auto;
+        }
+        .morpion-cell {
+            width: 100px; height: 100px;
+            background: rgba(255,255,255,0.08);
+            border-radius: 10px;
+            font-size: 42px;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .morpion-cell:hover { background: rgba(255,255,255,0.15); }
+        .morpion-cell.x { color: #e74c3c; }
+        .morpion-cell.o { color: #3498db; }
+
+        /* ===================== SNAKE ===================== */
+        #snake-canvas {
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            background: #1a1a2e;
+            display: block;
+            margin: 15px auto;
+        }
+        .snake-score { font-size: 20px; margin: 10px; }
+        .snake-controls {
+            display: grid;
+            grid-template-areas: ". up ." "left down right";
+            gap: 6px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+        .snake-controls button {
+            width: 55px; height: 55px;
+            border: none;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            font-size: 22px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .snake-controls button:hover { background: rgba(255,255,255,0.2); }
+        .s-up { grid-area: up; }
+        .s-down { grid-area: down; }
+        .s-left { grid-area: left; }
+        .s-right { grid-area: right; }
+
+        /* ===================== MEMORY ===================== */
+        .memory-board {
+            display: grid;
+            grid-template-columns: repeat(4, 80px);
+            gap: 8px;
+            justify-content: center;
+            margin: 20px auto;
+        }
+        .memory-card {
+            width: 80px; height: 80px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            font-size: 32px;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            user-select: none;
+        }
+        .memory-card.flipped, .memory-card.matched {
+            background: rgba(255,255,255,0.2);
+        }
+        .memory-card.matched { opacity: 0.6; cursor: default; }
+
+        /* ===================== DEMINEUR ===================== */
+        .mine-board {
+            display: inline-grid;
+            gap: 2px;
+            margin: 15px auto;
+        }
+        .mine-cell {
+            width: 36px; height: 36px;
+            background: rgba(255,255,255,0.12);
+            border-radius: 4px;
+            font-size: 14px; font-weight: bold;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s;
+            user-select: none;
+        }
+        .mine-cell:hover { background: rgba(255,255,255,0.2); }
+        .mine-cell.revealed { background: rgba(255,255,255,0.05); cursor: default; }
+        .mine-cell.mine-exploded { background: #c0392b; }
+        .mine-cell.flagged::after { content: "🚩"; }
+        .mine-n1 { color: #3498db; } .mine-n2 { color: #2ecc71; }
+        .mine-n3 { color: #e74c3c; } .mine-n4 { color: #9b59b6; }
+        .mine-n5 { color: #e67e22; } .mine-n6 { color: #1abc9c; }
+        .mine-n7 { color: #ecf0f1; } .mine-n8 { color: #95a5a6; }
+
+        .mine-header { display: flex; justify-content: center; gap: 30px; margin: 10px; font-size: 18px; }
+    </style>
+</head>
+<body>
+
+<nav class="nav">
+    <button onclick="showGame('morpion')" id="nav-morpion">Morpion</button>
+    <button onclick="showGame('snake')" id="nav-snake">Snake</button>
+    <button onclick="showGame('memory')" id="nav-memory">Memory</button>
+    <button onclick="showGame('demineur')" id="nav-demineur">Démineur</button>
+</nav>
+
+<!-- ==================== MORPION ==================== -->
+<div id="game-morpion" class="game">
+    <h2>Morpion</h2>
+    <p class="info" id="morpion-status">Tour de X</p>
+    <div class="morpion-board" id="morpion-board"></div>
+    <button class="btn" onclick="morpionInit()">Nouvelle partie</button>
+</div>
+
+<!-- ==================== SNAKE ==================== -->
+<div id="game-snake" class="game">
+    <h2>Snake</h2>
+    <p class="snake-score">Score : <span id="snake-score">0</span></p>
+    <canvas id="snake-canvas" width="400" height="400"></canvas>
+    <div>
+        <button class="btn" onclick="snakeStart()">Nouvelle partie</button>
+    </div>
+    <div class="snake-controls">
+        <button class="s-up" onclick="snakeDir(0,-1)">&#9650;</button>
+        <button class="s-left" onclick="snakeDir(-1,0)">&#9664;</button>
+        <button class="s-down" onclick="snakeDir(0,1)">&#9660;</button>
+        <button class="s-right" onclick="snakeDir(1,0)">&#9654;</button>
+    </div>
+    <p class="info" style="margin-top:10px;">Utilisez les flèches du clavier ou les boutons</p>
+</div>
+
+<!-- ==================== MEMORY ==================== -->
+<div id="game-memory" class="game">
+    <h2>Memory</h2>
+    <p class="info">Coups : <span id="memory-moves">0</span> | Paires : <span id="memory-pairs">0</span>/8</p>
+    <div class="memory-board" id="memory-board"></div>
+    <button class="btn" onclick="memoryInit()">Nouvelle partie</button>
+</div>
+
+<!-- ==================== DEMINEUR ==================== -->
+<div id="game-demineur" class="game">
+    <h2>Démineur</h2>
+    <div class="mine-header">
+        <span>Mines : <span id="mine-count">10</span></span>
+        <span id="mine-status">En cours...</span>
+    </div>
+    <div class="mine-board" id="mine-board"></div>
+    <button class="btn" onclick="mineInit()">Nouvelle partie</button>
+    <p class="info" style="margin-top:10px;">Clic gauche = révéler | Clic droit = drapeau</p>
+</div>
+
+<script>
+/* ============================== NAVIGATION ============================== */
+function showGame(name) {
+    document.querySelectorAll('.game').forEach(g => g.classList.remove('active'));
+    document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+    document.getElementById('game-' + name).classList.add('active');
+    document.getElementById('nav-' + name).classList.add('active');
+    if (name === 'snake') snakeStart();
+}
+showGame('morpion');
+
+/* ============================== MORPION ============================== */
+let morpionBoard, morpionTurn, morpionOver;
+function morpionInit() {
+    morpionBoard = Array(9).fill('');
+    morpionTurn = 'X';
+    morpionOver = false;
+    document.getElementById('morpion-status').textContent = 'Tour de X';
+    const container = document.getElementById('morpion-board');
+    container.innerHTML = '';
+    for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'morpion-cell';
+        cell.addEventListener('click', () => morpionPlay(i));
+        container.appendChild(cell);
+    }
+}
+function morpionPlay(i) {
+    if (morpionBoard[i] || morpionOver) return;
+    morpionBoard[i] = morpionTurn;
+    const cells = document.querySelectorAll('.morpion-cell');
+    cells[i].textContent = morpionTurn;
+    cells[i].classList.add(morpionTurn.toLowerCase());
+    const winner = morpionCheck();
+    if (winner) {
+        morpionOver = true;
+        document.getElementById('morpion-status').textContent = winner + ' gagne !';
+    } else if (morpionBoard.every(c => c)) {
+        morpionOver = true;
+        document.getElementById('morpion-status').textContent = 'Match nul !';
+    } else {
+        morpionTurn = morpionTurn === 'X' ? 'O' : 'X';
+        document.getElementById('morpion-status').textContent = 'Tour de ' + morpionTurn;
+    }
+}
+function morpionCheck() {
+    const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    for (const [a,b,c] of lines) {
+        if (morpionBoard[a] && morpionBoard[a] === morpionBoard[b] && morpionBoard[a] === morpionBoard[c])
+            return morpionBoard[a];
+    }
+    return null;
+}
+morpionInit();
+
+/* ============================== SNAKE ============================== */
+const SNAKE_SIZE = 20, SNAKE_COLS = 20, SNAKE_ROWS = 20;
+let snakeCanvas, snakeCtx, snakeBody, snakeFood, snakeDx, snakeDy, snakeScore, snakeInterval, snakeRunning;
+function snakeStart() {
+    if (snakeInterval) clearInterval(snakeInterval);
+    snakeCanvas = document.getElementById('snake-canvas');
+    snakeCtx = snakeCanvas.getContext('2d');
+    snakeBody = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+    snakeDx = 1; snakeDy = 0; snakeScore = 0; snakeRunning = true;
+    document.getElementById('snake-score').textContent = '0';
+    snakePlaceFood();
+    snakeInterval = setInterval(snakeLoop, 120);
+}
+function snakePlaceFood() {
+    do { snakeFood = {x: Math.floor(Math.random()*SNAKE_COLS), y: Math.floor(Math.random()*SNAKE_ROWS)}; }
+    while (snakeBody.some(s => s.x === snakeFood.x && s.y === snakeFood.y));
+}
+function snakeLoop() {
+    if (!snakeRunning) return;
+    const head = {x: snakeBody[0].x + snakeDx, y: snakeBody[0].y + snakeDy};
+    if (head.x < 0 || head.x >= SNAKE_COLS || head.y < 0 || head.y >= SNAKE_ROWS ||
+        snakeBody.some(s => s.x === head.x && s.y === head.y)) {
+        snakeRunning = false;
+        clearInterval(snakeInterval);
+        snakeCtx.fillStyle = 'rgba(0,0,0,0.6)';
+        snakeCtx.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+        snakeCtx.fillStyle = '#fff';
+        snakeCtx.font = '28px sans-serif';
+        snakeCtx.textAlign = 'center';
+        snakeCtx.fillText('Game Over !', snakeCanvas.width/2, snakeCanvas.height/2);
+        return;
+    }
+    snakeBody.unshift(head);
+    if (head.x === snakeFood.x && head.y === snakeFood.y) {
+        snakeScore++;
+        document.getElementById('snake-score').textContent = snakeScore;
+        snakePlaceFood();
+    } else {
+        snakeBody.pop();
+    }
+    snakeDraw();
+}
+function snakeDraw() {
+    snakeCtx.fillStyle = '#1a1a2e';
+    snakeCtx.fillRect(0, 0, snakeCanvas.width, snakeCanvas.height);
+    snakeCtx.fillStyle = '#e74c3c';
+    snakeCtx.beginPath();
+    snakeCtx.arc(snakeFood.x * SNAKE_SIZE + SNAKE_SIZE/2, snakeFood.y * SNAKE_SIZE + SNAKE_SIZE/2, SNAKE_SIZE/2 - 2, 0, Math.PI*2);
+    snakeCtx.fill();
+    snakeBody.forEach((s, i) => {
+        snakeCtx.fillStyle = i === 0 ? '#2ecc71' : '#27ae60';
+        snakeCtx.fillRect(s.x * SNAKE_SIZE + 1, s.y * SNAKE_SIZE + 1, SNAKE_SIZE - 2, SNAKE_SIZE - 2);
+    });
+}
+function snakeDir(dx, dy) {
+    if (dx === -snakeDx && dy === -snakeDy) return;
+    if (dx !== 0 || dy !== 0) { snakeDx = dx; snakeDy = dy; }
+}
+document.addEventListener('keydown', e => {
+    const map = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+    if (map[e.key]) { e.preventDefault(); snakeDir(...map[e.key]); }
+});
+
+/* ============================== MEMORY ============================== */
+const MEMORY_EMOJIS = ['🐶','🐱','🐸','🦊','🐻','🐼','🐨','🦁'];
+let memoryCards, memoryFlipped, memoryMatched, memoryLocked, memoryMoves;
+function memoryInit() {
+    memoryFlipped = []; memoryMatched = 0; memoryLocked = false; memoryMoves = 0;
+    document.getElementById('memory-moves').textContent = '0';
+    document.getElementById('memory-pairs').textContent = '0';
+    memoryCards = [...MEMORY_EMOJIS, ...MEMORY_EMOJIS].sort(() => Math.random() - 0.5);
+    const board = document.getElementById('memory-board');
+    board.innerHTML = '';
+    memoryCards.forEach((emoji, i) => {
+        const card = document.createElement('div');
+        card.className = 'memory-card';
+        card.dataset.index = i;
+        card.addEventListener('click', () => memoryFlip(i));
+        board.appendChild(card);
+    });
+}
+function memoryFlip(i) {
+    if (memoryLocked) return;
+    const cards = document.querySelectorAll('.memory-card');
+    const card = cards[i];
+    if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
+    card.textContent = memoryCards[i];
+    card.classList.add('flipped');
+    memoryFlipped.push(i);
+    if (memoryFlipped.length === 2) {
+        memoryMoves++;
+        document.getElementById('memory-moves').textContent = memoryMoves;
+        memoryLocked = true;
+        const [a, b] = memoryFlipped;
+        if (memoryCards[a] === memoryCards[b]) {
+            cards[a].classList.add('matched');
+            cards[b].classList.add('matched');
+            memoryMatched++;
+            document.getElementById('memory-pairs').textContent = memoryMatched;
+            memoryFlipped = [];
+            memoryLocked = false;
+            if (memoryMatched === 8) {
+                setTimeout(() => alert('Bravo ! Terminé en ' + memoryMoves + ' coups !'), 300);
+            }
+        } else {
+            setTimeout(() => {
+                cards[a].textContent = '';
+                cards[a].classList.remove('flipped');
+                cards[b].textContent = '';
+                cards[b].classList.remove('flipped');
+                memoryFlipped = [];
+                memoryLocked = false;
+            }, 700);
+        }
+    }
+}
+memoryInit();
+
+/* ============================== DEMINEUR ============================== */
+const MINE_ROWS = 9, MINE_COLS = 9, MINE_COUNT = 10;
+let mineGrid, mineRevealed, mineFlagged, mineOver, mineFirst;
+function mineInit() {
+    mineGrid = Array.from({length: MINE_ROWS}, () => Array(MINE_COLS).fill(0));
+    mineRevealed = Array.from({length: MINE_ROWS}, () => Array(MINE_COLS).fill(false));
+    mineFlagged = Array.from({length: MINE_ROWS}, () => Array(MINE_COLS).fill(false));
+    mineOver = false; mineFirst = true;
+    document.getElementById('mine-status').textContent = 'En cours...';
+    document.getElementById('mine-count').textContent = MINE_COUNT;
+    mineRender();
+}
+function minePlaceMines(safeR, safeC) {
+    let placed = 0;
+    while (placed < MINE_COUNT) {
+        const r = Math.floor(Math.random() * MINE_ROWS);
+        const c = Math.floor(Math.random() * MINE_COLS);
+        if (mineGrid[r][c] === -1 || (Math.abs(r-safeR) <= 1 && Math.abs(c-safeC) <= 1)) continue;
+        mineGrid[r][c] = -1;
+        placed++;
+    }
+    for (let r = 0; r < MINE_ROWS; r++) {
+        for (let c = 0; c < MINE_COLS; c++) {
+            if (mineGrid[r][c] === -1) continue;
+            let n = 0;
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+                const nr = r+dr, nc = c+dc;
+                if (nr >= 0 && nr < MINE_ROWS && nc >= 0 && nc < MINE_COLS && mineGrid[nr][nc] === -1) n++;
+            }
+            mineGrid[r][c] = n;
+        }
+    }
+}
+function mineRender() {
+    const board = document.getElementById('mine-board');
+    board.style.gridTemplateColumns = `repeat(${MINE_COLS}, 36px)`;
+    board.innerHTML = '';
+    for (let r = 0; r < MINE_ROWS; r++) {
+        for (let c = 0; c < MINE_COLS; c++) {
+            const cell = document.createElement('div');
+            cell.className = 'mine-cell';
+            if (mineRevealed[r][c]) {
+                cell.classList.add('revealed');
+                if (mineGrid[r][c] === -1) {
+                    cell.textContent = '💣';
+                    cell.classList.add('mine-exploded');
+                } else if (mineGrid[r][c] > 0) {
+                    cell.textContent = mineGrid[r][c];
+                    cell.classList.add('mine-n' + mineGrid[r][c]);
+                }
+            } else if (mineFlagged[r][c]) {
+                cell.classList.add('flagged');
+            }
+            cell.addEventListener('click', () => mineReveal(r, c));
+            cell.addEventListener('contextmenu', e => { e.preventDefault(); mineFlag(r, c); });
+            board.appendChild(cell);
+        }
+    }
+}
+function mineReveal(r, c) {
+    if (mineOver || mineRevealed[r][c] || mineFlagged[r][c]) return;
+    if (mineFirst) { minePlaceMines(r, c); mineFirst = false; }
+    mineRevealed[r][c] = true;
+    if (mineGrid[r][c] === -1) {
+        mineOver = true;
+        for (let i = 0; i < MINE_ROWS; i++) for (let j = 0; j < MINE_COLS; j++) {
+            if (mineGrid[i][j] === -1) mineRevealed[i][j] = true;
+        }
+        document.getElementById('mine-status').textContent = 'Perdu !';
+        mineRender();
+        return;
+    }
+    if (mineGrid[r][c] === 0) {
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+            const nr = r+dr, nc = c+dc;
+            if (nr >= 0 && nr < MINE_ROWS && nc >= 0 && nc < MINE_COLS && !mineRevealed[nr][nc]) mineReveal(nr, nc);
+        }
+    }
+    // Check win
+    let unrevealed = 0;
+    for (let i = 0; i < MINE_ROWS; i++) for (let j = 0; j < MINE_COLS; j++) {
+        if (!mineRevealed[i][j]) unrevealed++;
+    }
+    if (unrevealed === MINE_COUNT) {
+        mineOver = true;
+        document.getElementById('mine-status').textContent = 'Gagné !';
+    }
+    mineRender();
+}
+function mineFlag(r, c) {
+    if (mineOver || mineRevealed[r][c]) return;
+    mineFlagged[r][c] = !mineFlagged[r][c];
+    const flags = mineFlagged.flat().filter(Boolean).length;
+    document.getElementById('mine-count').textContent = MINE_COUNT - flags;
+    mineRender();
+}
+mineInit();
+</script>
+
+</body>
+</html>
